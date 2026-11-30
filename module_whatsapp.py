@@ -7,6 +7,9 @@ from gdo.core.GDO_Server import GDO_Server
 
 class module_whatsapp(GDO_Module):
 
+    def gdo_licenses(self) -> dict[str, str]:
+        return {'Apache-2.0': 'LICENSE'}
+
     def gdo_init(self):
         from gdo.whatsapp.connector.WhatsApp import WhatsApp
         Connector.register(WhatsApp)
