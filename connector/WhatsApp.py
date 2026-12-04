@@ -74,14 +74,12 @@ class WhatsApp(Connector):
     async def process_line(self, line):
         try:
             self._connected = True
-            Logger.debug(f"WAPP << {line}")
             payload = json.loads(line)
             user_name = payload['user_id']
             user_displayname = payload.get('displayname', '')
             channel_name = payload.get('channel_id', '')
             channel_displayname = payload.get('channel_name', '')
             text = payload['message']
-            Logger.debug(f"WAPP << {text}")
             # Application.mode(Mode.markdown)
             message = Message(text, Mode.render_markdown)
             user = await self._server.get_or_create_user(user_name, user_displayname)
@@ -107,21 +105,21 @@ class WhatsApp(Connector):
                     message._result = Application.get_page()._top_bar.render_markdown()
                     message._result += str(ex)
                     await message.deliver()
+            else:
+                self.message_flow('in', 'channel' if channel else 'direct', 'ignored',
+                                  event='fifo_message', layer='adapter')
         except KeyboardInterrupt as ex:
             raise ex
         except Exception as ex:
-            Logger.exception(ex)
-            print(f"Error processing line: {line}")
+            self.message_flow('in', 'session', 'failed', event='fifo_input', layer='adapter', error=ex)
 
     async def send_to_number(self, number: str, line: str):
         await self._outgoing.put(json.dumps({'target': number, 'message': line}) + '\n')
 
     async def gdo_send_to_user(self, msg: Message, notice: bool=False):
-        Logger.debug(f"WAPP >> {msg._result}")
         user = msg._env_user
         await self.send_to_number(user.get_name(), msg._result)
 
     async def gdo_send_to_channel(self, msg: Message):
-        Logger.debug(f"WAPP >> {msg._result}")
         channel = msg._env_channel
         await self._outgoing.put(json.dumps({'target': channel.get_name(), 'message': msg._result}) + '\n')
